@@ -2,4 +2,11 @@ __pycache__/
 .ipynb_checkpoints/
 *.pyc
 .env
+
+# IQM device calibration data (IQM treats device performance information as confidential).
+# pick_line.py and qubit_coherence.py write here; never commit it.
 private/
+*calibration_metrics*
+*line_choice*
+*coherence_*
+*quality_metric*
