@@ -319,3 +319,20 @@ def bootstrap_errors(counts, ref, n: int, centre: int, B: int = 2000, seed: int 
 
 def ci95(x):
     return np.percentile(x, [2.5, 97.5])
+
+
+def bootstrap_errors_sparse(counts, ref, n: int, centre: int, B: int = 2000, seed: int = 0):
+    """Same as bootstrap_errors (without readout mitigation), but works on the observed
+    bitstrings only, so it also fits in memory for 20 qubits."""
+    rng = np.random.default_rng(seed)
+    off = [j for j in range(n) if j != centre]
+    LC = np.empty((B, len(counts), n))
+    for k, c in enumerate(counts):
+        keys = list(c)
+        shots = sum(c.values())
+        idx = np.array([int(key.replace(" ", ""), 2) for key in keys])
+        zk = 1 - 2 * ((idx[:, None] >> np.arange(n)[None, :]) & 1)          # (k, n), qubit 0 = LSB
+        W = rng.multinomial(shots, np.array([c[key] for key in keys]) / shots, size=B) / shots
+        mz, zz = W @ zk, W @ (zk * zk[:, [centre]])
+        LC[:, k] = zz - mz[:, [centre]] * mz
+    return {"err": np.abs(LC - np.asarray(ref)[None])[:, :, off].mean(axis=(1, 2))}

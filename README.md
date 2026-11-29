@@ -27,16 +27,18 @@ Hardware numbers are readout-mitigated mean $|\Delta C|$ against the exact cone 
 | 7 | **The gate order changes the result, even at the same depth.** Our ZZ layer applied the commuting bonds as a *staircase* (0–1, then 1–2, …). On the same qubits we compared: **brickwork** order (even bonds, then odd; depth 58 instead of 86): **0.042 → 0.029, difference −0.013, 95 % CI [−0.021, −0.006]**. The **reversed staircase** (8–9, then 7–8, …; *same* depth 86 and gate count): **0.032, difference −0.010, CI [−0.018, −0.003]**. Brickwork vs reversed staircase: −0.003, CI [−0.010, +0.004], not distinguishable. IQM's noise model predicts no difference between these orders. | §6d, §6e |
 | 8 | **Choosing qubits by the published calibration data did not help.** A chain chosen to minimise expected CZ and readout errors scored 0.044 vs 0.042, difference CI [−0.005, +0.010]. | §6d, §6e |
 | 9 | **Shot noise vs device drift.** The only repeated condition (same staircase, same qubits, hours apart) agrees in mean \|ΔC\| (+0.0003, CI [−0.007, +0.008]) but its left/right asymmetry changed by +0.07, CI [+0.01, +0.13]: the device drifted beyond shot noise. All other conditions ran once, so differences between conditions may include drift. | §6e |
-| 10 | **A 20-spin light cone on IQM Emerald (54 qubits)**, checked against an exact $2^{20}$-dimensional reference (266 CZ). The front of the cone opens on time (at $t = 2.4$: C = 0.33 vs exact 0.49 for nearest neighbours, 0.07 vs 0.25 at distance 2), but the faint outer tail is lost. | §6c |
+| 10 | **A 20-spin light cone on IQM Emerald (54 qubits)**, checked against an exact $2^{20}$-dimensional reference (266 CZ). With the staircase order only the front of the cone survives (at $t = 2.4$, 3 sites out: C = 0.02 vs exact 0.12). With **brickwork order on the same qubits, the outer tail comes back** (0.11 vs 0.12) and raw mean \|ΔC\| drops 0.045 → 0.028 (−38 %, 95 % CI of the difference [−0.023, −0.013]). This run's readout-calibration job failed on the IQM side, so both orders are compared without readout mitigation. | §6c |
+
+![20-spin light cone on IQM Emerald: exact, staircase order, brickwork order](results/lightcone_n20.png)
 
 ### Confirmed vs suspected
-**Confirmed (within the limits above):** on IQM Garnet, the execution order of the same commuting ZZ gates changes the measured light cone, even at fixed depth; IQM's noise model does not predict it; calibration-based qubit choice gave no measurable gain.
+**Confirmed (within the limits above):** on IQM Garnet, the execution order of the same commuting ZZ gates changes the measured light cone, even at fixed depth; IQM's noise model does not predict it; calibration-based qubit choice gave no measurable gain. On IQM Emerald (20 spins), brickwork order also beats the staircase and recovers the outer tail of the cone.
 
 **Not established:**
 * **How much of brickwork's gain comes from the shorter depth and how much from the order.** Our data cannot split the two.
 * **The physical cause.** Our hypothesis is that it matters *which* qubits sit idle after the first rotation (idle dephasing, or crosstalk from neighbours). The calibration summary did not single out the affected qubits. We did not test this.
 * **Mirror symmetry.** A reversed staircase is *not* an exact mirror of the original experiment: same chain, same physical qubits, opposite order. Mirroring the *layout* and *matching idle times* (for example with inserted delays) are the clean next tests.
-* **Repeatability.** Every order was run once on hardware. Repeated runs, spread over time, are needed to measure drift.
+* **Repeatability.** Every order was run once on hardware (on Garnet and on Emerald). Repeated runs, spread over time, are needed to measure drift.
 
 ## Why this could matter: the light cone as a hardware health check
 The ideal light cone is known exactly and has a simple shape: symmetric, sharp-edged, opening at a fixed speed. That makes it a sensitive picture of what goes wrong. Here, a distorted cone, and a comparison of a few gate orders on the *same* qubits, revealed an effect that neither the published calibration values nor the official noise model predicted.
@@ -70,6 +72,7 @@ python run_extra.py --qc garnet --layout 0,1,4,3,2,7,8,9,10,5 --reverse --out re
 python pick_line.py --qc garnet --n 10 --compare results/iqm_hardware.json      # prints the best-calibrated chain
 python run_extra.py --qc garnet --layout <chain printed above> --out results/iqm_hardware_bestline.json
 python run_extra.py --qc emerald --n 20 --dt 0.3 --tmax 2.4 --out results/iqm_hardware_n20.json
+python run_extra.py --qc emerald --layout 0,1,5,4,3,2,8,7,15,14,22,23,24,16,17,9,10,11,12,6 --n 20 --dt 0.3 --tmax 2.4 --brick --out results/iqm_hardware_n20_brick.json
 ```
 
 Files: `trotter_lightcone.ipynb` (main notebook, outputs saved) · `lightcone.py` (model, circuits, observables, readout mitigation, bootstrap) · `run_on_iqm.py`, `run_extra.py` (hardware jobs) · `fetch_job.py` (re-download a finished job by id) · `pick_line.py`, `qubit_coherence.py` (read IQM calibration data locally) · `results/` (figures, raw counts, cached data).
@@ -80,7 +83,7 @@ Files: `trotter_lightcone.ipynb` (main notebook, outputs saved) · `lightcone.py
 * **Separate the causes.** Mirror the layout and match idle times between orders; repeat every condition several times, spread over time.
 * **Test the hypothesis.** Check idle dephasing and crosstalk from neighbouring qubits as reasons some qubits cannot afford to wait.
 * **Schedule first, then mitigate.** Use brickwork order everywhere, repeat the sweet-spot scan *on hardware* (the noise model misses the order effect, so the hardware sweet spot may differ), and add zero-noise extrapolation.
-* **Bigger and harder.** Win back the outer tail of the 20-spin cone with more shots and mitigation, and try the kicked (Floquet) Ising model. The Lie ≡ Suzuki identity from §3 still gives a free consistency check there.
+* **Bigger and harder.** Longer chains on IQM Emerald with brickwork order, and the kicked (Floquet) Ising model. The Lie ≡ Suzuki identity from §3 still gives a free consistency check there.
 
 ## AI assistance (disclosure)
 This project was built with heavy AI assistance. Here is who did what.

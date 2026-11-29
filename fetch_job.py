@@ -20,6 +20,7 @@ ap.add_argument("--layout", required=True)
 ap.add_argument("--dt", type=float, required=True)
 ap.add_argument("--tmax", type=float, required=True)
 ap.add_argument("--out", required=True)
+ap.add_argument("--calib-job", help="also fetch a readout-calibration job (all-0 / all-1) and store it as calib_counts")
 args = ap.parse_args()
 
 provider = IQMProvider(args.url, quantum_computer=args.qc)
@@ -34,5 +35,9 @@ out.update(backend=args.qc, quantum_computer=args.qc, layout=layout, n=len(layou
            job_ids={**out.get("job_ids", {}), "main": args.job},
            date=out.get("date", dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds")),
            shots=sum(counts[0].values()), times=times.tolist(), dt=args.dt, counts=counts)
+if args.calib_job:
+    rc = provider.get_backend().retrieve_job(args.calib_job).result()
+    out.update(calib_counts=[rc.get_counts(i) for i in range(2)], calib_shots=sum(rc.get_counts(0).values()),
+               job_ids={**out["job_ids"], "calib": args.calib_job})
 json.dump(out, open(args.out, "w"), indent=1)
 print("saved", args.out)
