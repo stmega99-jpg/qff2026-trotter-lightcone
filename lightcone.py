@@ -66,7 +66,7 @@ def trotter_circuit(n: int, t: float, steps: int, order: int = 1, J=1.0, h=1.0,
 
 def lean_trotter_circuit(n: int, t: float, steps: int, J=1.0, h=1.0,
                          measure: bool = True, brick: bool = False,
-                         reverse: bool = False) -> QuantumCircuit:
+                         reverse: bool = False, flip: bool = False) -> QuantumCircuit:
     """Lie-Trotter written out by hand, with the first ZZ layer removed.
 
     Starting from |0...0> the first exp(-i dt J ZZ) layer only adds a global
@@ -77,6 +77,10 @@ def lean_trotter_circuit(n: int, t: float, steps: int, J=1.0, h=1.0,
     brick=True orders each ZZ layer as even bonds then odd bonds. The gates are
     the same and commute, so the ideal output is identical, but the circuit is
     much shallower (the transpiler does not reorder commuting RZZ gates itself).
+
+    flip=True writes each gate as rzz(i+1, i) instead of rzz(i, i+1). RZZ is symmetric, so
+    the ideal circuit is identical, but the compiler puts the single-qubit rotations of the
+    CZ decomposition on the other qubit of each pair.
     """
     qc = QuantumCircuit(n)
     if steps > 0 and t > 0:
@@ -90,7 +94,7 @@ def lean_trotter_circuit(n: int, t: float, steps: int, J=1.0, h=1.0,
                 if reverse and not brick:
                     bonds = range(n - 2, -1, -1)
                 for i in bonds:
-                    qc.rzz(-2 * J * dt, i, i + 1)
+                    qc.rzz(-2 * J * dt, *((i + 1, i) if flip else (i, i + 1)))
             for i in range(n):
                 qc.rx(-2 * h * dt, i)
     if measure:

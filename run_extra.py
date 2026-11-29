@@ -34,6 +34,7 @@ ap.add_argument("--layout-from", help="reuse the qubit line stored in an earlier
 ap.add_argument("--layout", help="comma-separated physical qubits for the chain (e.g. from pick_line.py)")
 ap.add_argument("--brick", action="store_true", help="even/odd (brickwork) ordering of the ZZ gates")
 ap.add_argument("--reverse", action="store_true", help="staircase from the right end (mirror image)")
+ap.add_argument("--flip", action="store_true", help="write each ZZ gate as rzz(i+1, i): same operator, other qubit gets the single-qubit rotations")
 ap.add_argument("--out", required=True)
 ap.add_argument("--dry-run", action="store_true")
 args = ap.parse_args()
@@ -69,7 +70,7 @@ times = np.array([])
 tq = []
 if not args.calib_only:
     times = np.round(np.arange(0, args.tmax + 1e-9, args.dt), 3)
-    circs = [lean_trotter_circuit(n, t, int(round(t / args.dt)), 1.0, 1.0, brick=args.brick, reverse=args.reverse) for t in times]
+    circs = [lean_trotter_circuit(n, t, int(round(t / args.dt)), 1.0, 1.0, brick=args.brick, reverse=args.reverse, flip=args.flip) for t in times]
     tq = transpile(circs, backend, initial_layout=line, optimization_level=3, seed_transpiler=1)
     for t, c in zip(times, tq):
         ops = c.count_ops()
