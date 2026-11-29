@@ -1,0 +1,7 @@
+qiskit>=2.1,<2.2
+qiskit-aer>=0.17
+iqm-client[qiskit]==37.0.0
+numpy
+scipy
+matplotlib
+jupyterlab

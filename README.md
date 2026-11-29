@@ -1,0 +1,97 @@
+# Watching a Light Cone on a Quantum Computer
+
+**Qiskit Fall Fest 2026 (QuantumGrad) hackathon · Building Blocks track · BasQ *Trotterization* challenge, beginner level**
+
+![Correlation light cone: exact, and on IQM Garnet with three orders of the same gates](results/hero.png)
+
+*Exact light cone, then three runs on IQM Garnet with the same gates on the same qubits, only executed in a different order (notebook §6d). Hardware results created using IQM Resonance.*
+
+## The problem
+Kick a chain of quantum spins and the disturbance spreads out at a finite speed. Correlations fill a **light cone** in space-time. Reproducing that cone is a simple, visual test of whether a quantum simulation can be trusted. A Trotter step that is too coarse smears the cone. A circuit too deep for the hardware drowns it in noise.
+
+The BasQ beginner challenge asks for four things on the transverse-field Ising chain: correlations, Trotter step size, accuracy vs depth, and higher-order Trotter. This project does all four and then asks practical questions of its own:
+
+> **On real, noisy hardware, how many Trotter steps should you take, and what actually limits the result?**
+
+## What we found
+Hardware numbers are readout-mitigated mean $|\Delta C|$ against the exact cone (lower is better), from 1000 shots per circuit. Intervals are 95 % bootstrap intervals for **shot noise only** (§6e).
+
+| | Finding | Where |
+|---|---|---|
+| 1 | A 10-spin quench of the critical TFIM ($J=h=1$) from $\lvert 0\dots0\rangle$ gives a clear **light cone** in the connected correlation $C_j(t)=\langle Z_cZ_j\rangle-\langle Z_c\rangle\langle Z_j\rangle$. Its front moves at about 3.7 sites per unit time, inside the quasiparticle bound $2v_{\max}=4$. | notebook §2 |
+| 2 | **Lie-Trotter is secretly 2nd order here.** If you start from a Z product state and read out in Z (how hardware measures), 1st-order Lie-Trotter and 2nd-order Suzuki-Trotter give *identical* probabilities (checked to ~1e-16). Error slopes: 2.02 (Lie) and 2.02 (Suzuki) for Z correlations, 0.96 vs 2.03 for a Y observable. **The order depends on what you measure.** | §3 |
+| 3 | So Suzuki costs about 2× the two-qubit gates for no gain. A **lean Lie circuit** drops the redundant first ZZ layer: 198 CX vs 216 (Lie) vs 410 (Suzuki) for max \|ΔC\| < 0.02 at T = 2. | §4 |
+| 4 | With **IQM's own noise model** (`IQMFakeGarnet`), the Trotter error has a **flat-bottomed sweet spot**: it drops fast until Δt ≈ 0.4, stays flat (within the ~0.01 run-to-run spread of the simulation) down to Δt ≈ 0.2, then rises. Take the cheapest step on the flat bottom (4–5 steps for T = 1.5–2). | §5 |
+| 5 | **The light cone shows up on real IQM hardware** (IQM Garnet, 9 circuits, up to 126 CZ): mean \|ΔC\| = 0.042, close to the noise model's ≈0.04. The shot-noise floor alone (a perfect device measured with 1000 shots) would be 0.018. The right half of the cone was weaker than the left. | §6 |
+| 6 | **Readout is not the main problem.** Readout errors in our own calibration job are 0.5–4.5 % per qubit; mitigating them moves the error from 0.044 to 0.042. | §6b |
+| 7 | **The gate order changes the result, even at the same depth.** Our ZZ layer applied the commuting bonds as a *staircase* (0–1, then 1–2, …). On the same qubits we compared: **brickwork** order (even bonds, then odd; depth 58 instead of 86): **0.042 → 0.029, difference −0.013, 95 % CI [−0.021, −0.006]**. The **reversed staircase** (8–9, then 7–8, …; *same* depth 86 and gate count): **0.032, difference −0.010, CI [−0.018, −0.003]**. Brickwork vs reversed staircase: −0.003, CI [−0.010, +0.004], not distinguishable. IQM's noise model predicts no difference between these orders. | §6d, §6e |
+| 8 | **Choosing qubits by the published calibration data did not help.** A chain chosen to minimise expected CZ and readout errors scored 0.044 vs 0.042, difference CI [−0.005, +0.010]. | §6d, §6e |
+| 9 | **Shot noise vs device drift.** The only repeated condition (same staircase, same qubits, hours apart) agrees in mean \|ΔC\| (+0.0003, CI [−0.007, +0.008]) but its left/right asymmetry changed by +0.07, CI [+0.01, +0.13]: the device drifted beyond shot noise. All other conditions ran once, so differences between conditions may include drift. | §6e |
+| 10 | **A 20-spin light cone on IQM Emerald (54 qubits)**, checked against an exact $2^{20}$-dimensional reference (266 CZ). The front of the cone opens on time (at $t = 2.4$: C = 0.33 vs exact 0.49 for nearest neighbours, 0.07 vs 0.25 at distance 2), but the faint outer tail is lost. | §6c |
+
+### Confirmed vs suspected
+**Confirmed (within the limits above):** on IQM Garnet, the execution order of the same commuting ZZ gates changes the measured light cone, even at fixed depth; IQM's noise model does not predict it; calibration-based qubit choice gave no measurable gain.
+
+**Not established:**
+* **How much of brickwork's gain comes from the shorter depth and how much from the order.** Our data cannot split the two.
+* **The physical cause.** Our hypothesis is that it matters *which* qubits sit idle after the first rotation (idle dephasing, or crosstalk from neighbours). The calibration summary did not single out the affected qubits. We did not test this.
+* **Mirror symmetry.** A reversed staircase is *not* an exact mirror of the original experiment: same chain, same physical qubits, opposite order. Mirroring the *layout* and *matching idle times* (for example with inserted delays) are the clean next tests.
+* **Repeatability.** Every order was run once on hardware. Repeated runs, spread over time, are needed to measure drift.
+
+## Why this could matter: the light cone as a hardware health check
+The ideal light cone is known exactly and has a simple shape: symmetric, sharp-edged, opening at a fixed speed. That makes it a sensitive picture of what goes wrong. Here, a distorted cone, and a comparison of a few gate orders on the *same* qubits, revealed an effect that neither the published calibration values nor the official noise model predicted.
+
+This suggests a possible use: **a light-cone circuit, run in a few gate orders, as a diagnostic probe for hidden noise in a device**, for example which qubits are hurt by waiting. It needs only Z-basis bitstrings and can be checked against an exact answer up to about 20 qubits. This is a possibility, **not an established method**. It would need repeated runs, the layout-mirror and idle-time controls above, comparison with dedicated characterisation methods (idle-error and crosstalk benchmarks), and tests on more devices.
+
+## Quantum approach
+* Hamiltonian $H=-J\sum Z_iZ_{i+1}-h\sum X_i$ as a `SparsePauliOp`. Time evolution with `PauliEvolutionGate` + `LieTrotter` / `SuzukiTrotter(order=2)`, and a hand-written lean Lie-Trotter circuit (`rzz` + `rx` layers, first ZZ layer removed).
+* Exact reference by diagonalising $H$ ($2^{10}$-dimensional), and sparse `expm_multiply` for 20 spins.
+* All correlations come from **Z-basis bitstrings**, one circuit per time point, so the same analysis code runs on statevectors, noisy simulation and hardware counts.
+* Noise study: `IQMFakeGarnet` (IQM's noise model in `iqm-client`, native gates `r` + `cz`). The chain is placed on a line of connected qubits, so no SWAPs are needed (as the BasQ notes suggest; a 1-D chain fits SWAP-free on heavy-hex devices too).
+* Gate order: `lean_trotter_circuit(..., brick=True)` (even bonds, then odd) and `reverse=True` (staircase from the other end). The notebook counts idle layers per qubit in the compiled circuits.
+* Noise-aware layout: `pick_line.py` scores every chain of coupled qubits with IQM's live CZ and readout fidelities (`get_backend(use_metrics=True)`). The calibration values themselves are **not** in this repository (see Data below).
+* Readout-error mitigation: per-qubit 2×2 assignment matrices from an all-0 / all-1 calibration job, inverted qubit by qubit (tensored mitigation).
+* Statistics: bootstrap over whole bitstrings (multinomial resampling per circuit, keeping correlations between qubits), calibration shots resampled too, 4000 replicates, basic (bias-corrected) intervals for the error metric, which is biased upward by shot noise.
+
+## How to run
+```bash
+pip install -r requirements.txt
+jupyter lab trotter_lightcone.ipynb      # runs end to end on a laptop in a few minutes, no account needed
+```
+All hardware results are cached in `results/`, so the notebook needs no account. To re-run on hardware (IQM Resonance account and API token needed):
+```powershell
+$env:IQM_TOKEN = "<token from the Resonance dashboard>"
+python run_on_iqm.py --qc garnet --dry-run      # transpile only, shows CZ counts
+python run_on_iqm.py --qc garnet                # first 10-spin run -> results/iqm_hardware.json
+python run_extra.py --qc garnet --calib-only --layout-from results/iqm_hardware.json --out results/iqm_calib_garnet.json
+python run_extra.py --qc garnet --layout 0,1,4,3,2,7,8,9,10,5 --out results/iqm_hardware_oldline_rerun.json
+python run_extra.py --qc garnet --layout 0,1,4,3,2,7,8,9,10,5 --brick --out results/iqm_hardware_oldline_brick.json
+python run_extra.py --qc garnet --layout 0,1,4,3,2,7,8,9,10,5 --reverse --out results/iqm_hardware_oldline_reverse.json
+python pick_line.py --qc garnet --n 10 --compare results/iqm_hardware.json      # prints the best-calibrated chain
+python run_extra.py --qc garnet --layout <chain printed above> --out results/iqm_hardware_bestline.json
+python run_extra.py --qc emerald --n 20 --dt 0.3 --tmax 2.4 --out results/iqm_hardware_n20.json
+```
+
+Files: `trotter_lightcone.ipynb` (main notebook, outputs saved) · `lightcone.py` (model, circuits, observables, readout mitigation, bootstrap) · `run_on_iqm.py`, `run_extra.py` (hardware jobs) · `fetch_job.py` (re-download a finished job by id) · `pick_line.py`, `qubit_coherence.py` (read IQM calibration data locally) · `results/` (figures, raw counts, cached data).
+
+**Data.** `results/` holds the raw measurement counts of our own jobs (including our own readout-calibration jobs). Per IQM Resonance's terms of use, users own the content and results of their own jobs, and results are shared here with the attribution "created using IQM Resonance". The same terms treat the operation and performance of IQM Resonance as IQM's confidential information, so the device calibration values read by `pick_line.py` and `qubit_coherence.py` are written to a git-ignored `private/` folder and are not published.
+
+## What we would do next
+* **Separate the causes.** Mirror the layout and match idle times between orders; repeat every condition several times, spread over time.
+* **Test the hypothesis.** Check idle dephasing and crosstalk from neighbouring qubits as reasons some qubits cannot afford to wait.
+* **Schedule first, then mitigate.** Use brickwork order everywhere, repeat the sweet-spot scan *on hardware* (the noise model misses the order effect, so the hardware sweet spot may differ), and add zero-noise extrapolation.
+* **Bigger and harder.** Win back the outer tail of the 20-spin cone with more shots and mitigation, and try the kicked (Floquet) Ising model. The Lie ≡ Suzuki identity from §3 still gives a free consistency check there.
+
+## AI assistance (disclosure)
+This project was built with heavy AI assistance. Here is who did what.
+* **Human (team member):** entered the hackathon and chose the Building Blocks track. Set up the IQM Resonance account, generated the API token, checked the credit balance and approved every hardware run (the jobs ran from their own machine and account; the AI typed the commands into that terminal, and the token never passed through the AI). Chose the IQM Garnet device and asked for the readout-mitigation and 20-spin follow-ups. Consulted three other AIs (Gemini, ChatGPT, Sakana AI's Fugu) for independent critique and decided which ideas to act on. Made the final calls on how to finish: **stop issuing further hardware jobs and analyse the existing data instead; avoid overclaiming (bootstrap intervals, separating confirmed facts from hypotheses, not splitting brickwork's gain into depth vs order); and emphasise the light cone's possible use as a hardware diagnostic.**
+* **AI (Claude, Anthropic, via Claude Code):** read the challenge notebooks, proposed the light-cone framing and the "noise sweet spot" question, wrote all the code and the notebook, ran the simulations and hardware jobs on the human's approval, found the Lie ≡ Suzuki identity numerically, found the staircase gate order while testing why calibration-based qubit choice did not help, implemented the bootstrap analysis, checked IQM Resonance's terms of use, and drafted this README.
+* **AI (Google Gemini):** reviewed the repository. It flagged that an earlier README overstated a "zero SWAPs on IQM vs heavy-hex" advantage (removed) and suggested calibration-based qubit selection (tested: finding 8). It also analysed idle times in the compiled circuits; Claude re-measured them in the notebook. Its other suggestions (2-D lattice comparison, zero-noise extrapolation) were not carried out.
+* **AI (ChatGPT, OpenAI):** in discussion with the team member, proposed the reversed staircase as a control experiment (finding 7).
+* **AI (Sakana AI, Fugu):** discussed the results with the team member and contributed four ideas.
+  * *Adopted:* computing statistical confidence intervals by bootstrap (§6e); paying attention to how circuit depth relates to error (we report depths for every order, compare the two staircases at equal depth, and do not split brickwork's gain into depth vs order); and the idea of using the light cone as a hardware diagnostic probe (stated as a possibility in §8 and above, not as an established method).
+  * *Left as next experiments (not run):* a mirrored-layout experiment, and a control that matches idle times between gate orders.
+* All numbers in this README come from the executed notebook in this repository.
+
+## Credits
+Challenge material: B. Tirado, *Simulating Quantum Dynamics: The Transverse-Field Ising Model*, BasQ Qiskit Fall Fest 2026 (CC BY 4.0 / Apache-2.0). Hardware results created using IQM Resonance. Built with [Qiskit](https://www.ibm.com/quantum/qiskit), [Qiskit Aer](https://github.com/Qiskit/qiskit-aer) and [IQM Client](https://docs.iqm.tech/). Code in this repository: Apache License 2.0.
